@@ -1,0 +1,25 @@
+# one rule per line, # lines and blank lines ignored. re-indexed automatically on change.
+Marathi uses Subject-Object-Verb (SOV) word order: मी घरी जातो (I go home).
+आपण is the respectful 'you'; तुम्ही is plural or polite 'you'; तू is informal 'you' for friends and children.
+In the present tense the verb agrees with the subject's gender: मी जातो (male speaker), मी जाते (female speaker).
+Marathi has three genders: masculine (मुलगा), feminine (मुलगी) and neuter (मूल).
+In the past tense of transitive verbs, the verb agrees with the object: मी आंबा खाल्ला (masc. object), मी भाकरी खाल्ली (fem. object).
+A third-person subject of a past transitive verb takes ने: त्याने पुस्तक वाचले (He read the book).
+Postpositions attach to the oblique form of the noun: घर → घरात (in the house), टेबल → टेबलावर (on the table).
+Yes/no questions add का at the end of the sentence: तू येणार आहेस का? (Are you coming?)
+आहे means 'is' and नाही makes it negative: मी विद्यार्थी आहे / मी विद्यार्थी नाही.
+The simple future is formed with endings like -ईन for 'I': मी जाईन (I will go), आम्ही जाऊ (we will go).
+Polite requests use कृपया and the plural imperative: कृपया पाणी द्या (Please give water).
+First-person past tense depends on the speaker's gender: a male speaker says मी गेलो होतो, a female speaker says मी गेले होते. 'गेली' / 'होती' are third-person feminine (ती गेली होती), so 'मी गेली होतो' is wrong for everyone.
+The verb 'to be' agrees with the subject: मी आहे, आम्ही आहोत, तू आहेस, तुम्ही / आपण आहात, तो / ती / ते आहे, plural subjects आहेत. A singular noun takes आहे: माझे नाव राहुल आहे (not आहेत).
+Third-person pronouns show gender and number: तो (he), ती (she), ते (it, neuter). Plural: ते (masculine), त्या (feminine), ती (neuter). मुले is neuter plural, so it is ती मुले खेळत आहेत (not ते मुले).
+Simple future endings: मी करेन (or करीन), आम्ही करू, तू करशील, तुम्ही / आपण कराल, तो / ती करेल, ते करतील. 'मी करेल' is wrong: करेल is third person.
+Possessive words agree with the thing owned, not the owner: माझा भाऊ, माझी बहीण, माझे घर, माझे मित्र. Same pattern for तुझा / तुझी / तुझे and आमचा / आमची / आमचे.
+Feelings, needs and knowledge use the dative subject मला / तुला / त्याला: मला भूक लागली आहे (I am hungry), मला माहीत आहे (I know), मला सर्दी झाली आहे.
+With आवडणे (to like) the person takes मला and the verb agrees with the thing liked: मला चहा आवडतो (masc.), मला कॉफी आवडते (fem.), मला पुस्तक आवडते / आवडतं (neuter).
+पाहिजे expresses need or obligation with a dative subject: मला पाणी पाहिजे (I need water), मला जायला पाहिजे (I must go).
+The present continuous is verb + त + आहे: मी वाचत आहे (I am reading), ती गात आहे, ते खेळत आहेत.
+Verbs are negated with नाही after the verb: मी जात नाही (I don't go), मी गेलो नाही (I didn't go), मला माहीत नाही (I don't know).
+Infinitive + ला expresses purpose or the activity: मी फिरायला जातो (I go for a walk), मला मराठी शिकायला आवडते.
+In spoken Marathi, neuter and some verb endings are shortened: आवडते → आवडतं, केले → केलं, झाले → झालं. Both forms are correct; don't mark the spoken form as a mistake.
+Choosing तू or तुम्ही is about politeness, not grammar. तू is fine with friends; only point it out if the user asks how to be polite.

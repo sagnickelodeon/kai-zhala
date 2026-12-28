@@ -1,0 +1,19 @@
+[client]
+toolbarMode = "minimal"
+
+[theme]
+base = "light"
+primaryColor = "#C2410C"
+backgroundColor = "#FFF9F2"
+secondaryBackgroundColor = "#FCEBD7"
+textColor = "#2B2118"
+borderColor = "#EBD3B8"
+baseRadius = "0.8rem"
+buttonRadius = "full"
+# both fonts cover devanagari + latin
+font = "Mukta:https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;700&display=swap"
+headingFont = "Baloo 2:https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&display=swap"
+baseFontSize = 17
+
+[theme.sidebar]
+backgroundColor = "#FCEBD7"

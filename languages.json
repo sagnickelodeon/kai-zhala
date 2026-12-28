@@ -1,0 +1,26 @@
+{
+  "marathi": {
+    "label": "मराठी (Marathi)",
+    "name": "Marathi",
+    "native_name": "मराठी",
+    "tagline": "Gappa maara, one sentence at a time",
+    "greeting": "नमस्कार! काय म्हणताय? आज कशाबद्दल गप्पा मारूया?",
+    "greeting_translation": "Hello! How's it going? What shall we chat about today?",
+    "stt_lang": "mr",
+    "tts_lang": "mr",
+    "prompt_hint": "Write Marathi in Devanagari script (never romanized). Use आपण or तुम्ही for a polite 'you' unless the user switches to तू.",
+    "rules_file": "rag/marathi.txt"
+  },
+  "german": {
+    "label": "Deutsch (German)",
+    "name": "German",
+    "native_name": "Deutsch",
+    "tagline": "From Hallo to fließend",
+    "greeting": "Hallo! Schön, dass Sie da sind. Worüber möchten Sie heute sprechen?",
+    "greeting_translation": "Hi! Nice to have you here. What would you like to talk about today?",
+    "stt_lang": "de",
+    "tts_lang": "de",
+    "prompt_hint": "Use 'Sie' (formal 'you') unless the user starts using 'du'.",
+    "rules_file": "rag/german.txt"
+  }
+}

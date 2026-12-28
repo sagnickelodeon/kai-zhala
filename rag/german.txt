@@ -1,0 +1,24 @@
+# one rule per line, # lines and blank lines ignored. re-indexed automatically on change.
+In German main clauses the conjugated verb is always in second position (V2): Heute gehe ich ins Kino.
+In subordinate clauses (weil, dass, wenn, ob) the conjugated verb goes to the end: Ich bleibe zu Hause, weil ich müde bin.
+'Sie' (capitalized) is the formal 'you'; 'du' is informal singular; 'ihr' is informal plural.
+German nouns have three genders: der (masculine), die (feminine), das (neuter); the plural article is always 'die'.
+All German nouns are capitalized: der Hund, die Stadt, das Buch.
+In the accusative case only the masculine article changes: der → den (Ich sehe den Hund).
+The prepositions aus, bei, mit, nach, seit, von, zu always take the dative: mit dem Auto, zu der (zur) Schule.
+Two-way prepositions (in, an, auf, über, unter, vor, hinter, neben, zwischen) take accusative for movement and dative for location: Ich gehe in die Schule / Ich bin in der Schule.
+The Perfekt uses 'sein' for verbs of movement or change of state and 'haben' for most others: Ich bin gefahren / Ich habe gegessen.
+Separable verbs split in main clauses, with the prefix at the end: anrufen → Ich rufe dich morgen an.
+With modal verbs (können, müssen, wollen, dürfen, sollen, mögen) the infinitive goes to the end: Ich muss heute arbeiten.
+If a sentence starts with a subordinate clause (wenn, weil, als, dass…), that whole clause is position 1, so the main clause starts with its verb: Wenn ich Zeit habe, lese ich ein Buch (not: …, ich lese ein Buch).
+Some verbs always take a dative object, not accusative: helfen, danken, gefallen, gehören, antworten, gratulieren, folgen. Kannst du mir helfen? (not: mich helfen). Das Buch gehört mir.
+To negate a noun with 'ein' or with no article, use 'kein' (declined like 'ein'): Ich mag keinen Kaffee, Ich habe keine Zeit. Use 'nicht' for verbs, adjectives and nouns with der/die/das: Ich komme nicht. Das ist nicht der Bus.
+The prepositions durch, für, gegen, ohne, um always take the accusative: für meinen Bruder, ohne dich, durch den Park.
+Adjectives before a noun need an ending. After ein/kein/mein (nominative): ein großer Mann, eine große Frau, ein großes Haus. Accusative masculine: einen großen Mann.
+After der/die/das the adjective ending is -e in the nominative singular and -en in most other forms: der alte Mann, die alte Frau, das alte Haus, den alten Mann, die alten Leute.
+Reflexive verbs need a reflexive pronoun that matches the subject: sich freuen → ich freue mich, du freust dich, er freut sich, wir freuen uns, Sie freuen sich.
+Dative pronouns: mir, dir, ihm, ihr, uns, euch, ihnen / Ihnen (formal). Accusative pronouns: mich, dich, ihn, sie, es, uns, euch, sie / Sie.
+Common contractions are standard in speech and writing: in dem → im, in das → ins, an dem → am, zu dem → zum, zu der → zur, bei dem → beim, von dem → vom.
+Middle-field order is usually time – manner – place: Ich fahre morgen mit dem Zug nach Berlin.
+Polite requests and wishes use Konjunktiv II: Ich hätte gern einen Kaffee. Könnten Sie mir bitte helfen? Ich würde gern mitkommen.
+Hunger, thirst and age are expressed differently from English: Ich habe Hunger / Durst (both common), Ich bin 25 Jahre alt (never 'Ich habe 25 Jahre').
