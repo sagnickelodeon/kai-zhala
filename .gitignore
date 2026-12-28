@@ -6,3 +6,6 @@ __pycache__/
 *.db.wal
 chroma_db/
 .streamlit/secrets.toml
+
+# local admin helper, not part of the app
+show_metrics.py

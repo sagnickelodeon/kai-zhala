@@ -11,7 +11,7 @@ import logging
 import queue
 import threading
 import time
-from datetime import datetime
+from datetime import date, datetime
 
 import duckdb
 import streamlit as st
@@ -32,6 +32,14 @@ SILVER_SELECT = """
         CAST(json_extract(raw_json, '$.latency_ms') AS INTEGER),
         ingestion_time
 """
+
+
+def _blob_day(name: str) -> date | None:
+    # bronze/events-YYYY-MM-DD.jsonl
+    try:
+        return date.fromisoformat(name.removesuffix(".jsonl")[-10:])
+    except ValueError:
+        return None
 
 
 class AzureBronze:
@@ -63,7 +71,7 @@ class AzureBronze:
             self.last_error = "QueueFull (Azure unreachable for a long time?)"
 
     def flush(self, timeout: float = 30.0) -> bool:
-        """Block until the queue drains. Only used by tests."""
+        """Block until the queue drains (tests, and before the dashboard reads)."""
         deadline = time.time() + timeout
         while self._queue.unfinished_tasks and time.time() < deadline:
             time.sleep(0.05)
@@ -116,9 +124,11 @@ class AzureBronze:
                     self._ensure_container()
             blob.append_block(data)
 
-    def read_all(self) -> list[str]:
+    def read_all(self, since: date | None = None) -> list[str]:
         lines = []
         for item in self._container.list_blobs(name_starts_with="bronze/"):
+            if since and _blob_day(item.name) and _blob_day(item.name) < since:
+                continue  # whole day is older than asked for, don't download it
             text = self._container.download_blob(item.name).readall().decode("utf-8")
             lines.extend(ln for ln in text.splitlines() if ln.strip())
         return lines
@@ -234,6 +244,38 @@ class DataLakehouse:
             except Exception:
                 self._con.execute("ROLLBACK")
                 raise
+
+    def fetch_events(self, since: date | None = None):
+        """Fresh copy of the events for the admin dashboard.
+
+        With azure this goes to the blobs, not duckdb, so it also picks up events
+        written by other app instances (e.g. local runs) since this one started.
+        """
+        import pandas as pd
+
+        cols = ["ts", "session_id", "role", "language", "reply_mode", "input_type", "chars", "latency_ms"]
+        if self.bronze:
+            self.bronze.flush(timeout=3)  # get our own queued events in first
+            rows = []
+            for line in self.bronze.read_all(since):
+                try:
+                    rows.append(json.loads(line))
+                except json.JSONDecodeError:
+                    continue
+            df = pd.DataFrame(rows).reindex(columns=cols)
+        else:
+            with self._lock:
+                df = self._con.execute(
+                    "SELECT timestamp AS ts, * EXCLUDE (timestamp) FROM silver_events"
+                ).df().reindex(columns=cols)
+        if df.empty:
+            return df
+        df["ts"] = pd.to_datetime(df["ts"], format="ISO8601")
+        df["latency_ms"] = pd.to_numeric(df["latency_ms"], errors="coerce")
+        df["chars"] = pd.to_numeric(df["chars"], errors="coerce")
+        if since:
+            df = df[df["ts"].dt.date >= since]
+        return df.sort_values("ts").reset_index(drop=True)
 
     def get_gold_metrics(self):
         with self._lock:

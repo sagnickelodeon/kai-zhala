@@ -4,7 +4,7 @@ import os
 import threading
 import time
 import uuid
-from datetime import datetime
+from datetime import date, datetime, timedelta
 
 import streamlit as st
 from streamlit.runtime.scriptrunner import add_script_run_ctx, get_script_run_ctx
@@ -144,6 +144,105 @@ def render_privacy_notice():
     st.markdown(PRIVACY_NOTICE + ("" if GEMINI_PAID_TIER else FREE_TIER_NOTE))
 
 
+METRIC_RANGES = {"Today": 1, "7 days": 7, "30 days": 30, "All time": None}
+CHART_COLOR = "#C2410C"  # theme primaryColor
+
+
+def _load_metrics(range_label: str):
+    days = METRIC_RANGES[range_label]
+    since = date.today() - timedelta(days=days - 1) if days else None
+    try:
+        df = lakehouse.fetch_events(since)
+        error = None
+    except Exception as exc:  # type only, azure errors can echo the sas url
+        log.warning("Dashboard fetch failed: %s", type(exc).__name__)
+        df, error = None, type(exc).__name__
+    st.session_state.kz_metrics = {"range": range_label, "df": df, "error": error, "at": datetime.now()}
+
+
+def _activity_chart(user, range_label: str):
+    import pandas as pd
+
+    if range_label == "Today":
+        counts = user.groupby(user["ts"].dt.hour).size()
+        counts = counts.reindex(range(datetime.now().hour + 1), fill_value=0)
+        chart = counts.rename_axis("hour").reset_index(name="messages")
+        chart["hour"] = chart["hour"].map(lambda h: f"{h:02d}:00")
+        st.caption("Messages per hour, today")
+        st.bar_chart(chart, x="hour", y="messages", color=CHART_COLOR, height=220)
+        return
+    counts = user.groupby(user["ts"].dt.normalize()).size()
+    if METRIC_RANGES[range_label]:
+        start = pd.Timestamp(date.today() - timedelta(days=METRIC_RANGES[range_label] - 1))
+    else:
+        start = counts.index.min()
+    # empty days stay in the chart as zero instead of silently disappearing
+    counts = counts.reindex(pd.date_range(start, pd.Timestamp(date.today()), freq="D"), fill_value=0)
+    chart = counts.rename_axis("day").reset_index(name="messages")
+    st.caption("Messages per day")
+    st.bar_chart(chart, x="day", y="messages", color=CHART_COLOR, height=220)
+
+
+@st.dialog("📊 Usage metrics", width="large")
+def usage_dashboard():
+    import pandas as pd  # lazy, keeps the login page fast
+
+    top = st.columns([3, 1], vertical_alignment="bottom")
+    range_label = top[0].segmented_control(
+        "Range", list(METRIC_RANGES), default="7 days", key="kz_metrics_range", label_visibility="collapsed"
+    ) or "7 days"
+    refresh = top[1].button("🔄 Refresh", width="stretch", type="primary")
+
+    cached = st.session_state.get("kz_metrics")
+    if refresh or cached is None or cached["range"] != range_label:
+        with st.spinner("Fetching the latest numbers…"):
+            _load_metrics(range_label)
+    m = st.session_state.kz_metrics
+
+    source = "Azure Blob Storage" if lakehouse.bronze else "this server only (no Azure)"
+    st.caption(f"Updated {m['at']:%H:%M:%S} · from {source}")
+    if lakehouse.last_azure_error:
+        st.warning(f"Last Azure write failed: {lakehouse.last_azure_error}")
+    if m["error"]:
+        st.error(f"Couldn't read the metrics ({m['error']}). Check the Azure connection string and SAS token.")
+        return
+    df = m["df"]
+    if df is None or df.empty:
+        st.info("Nothing in this range yet.")
+        return
+
+    user = df[df["role"] == "user"]
+    bot = df[df["role"] == "assistant"]
+    tiles = st.columns(5)
+    tiles[0].metric("Sessions", df["session_id"].nunique(), border=True)
+    tiles[1].metric("Messages", len(user), border=True)
+    tiles[2].metric("Voice", int((user["input_type"] == "voice").sum()), border=True)
+    tiles[3].metric("English mode", int((user["reply_mode"] == "english").sum()), border=True)
+    avg = bot["latency_ms"].mean()
+    tiles[4].metric("Avg reply", f"{avg / 1000:.1f}s" if pd.notna(avg) else "–", border=True)
+
+    _activity_chart(user, range_label)
+
+    by_lang = pd.DataFrame({
+        "Sessions": df.groupby("language")["session_id"].nunique(),
+        "Messages": user.groupby("language").size(),
+        "Voice": user[user["input_type"] == "voice"].groupby("language").size(),
+        "English mode": user[user["reply_mode"] == "english"].groupby("language").size(),
+        "Avg reply (s)": (bot.groupby("language")["latency_ms"].mean() / 1000).round(1),
+    }).fillna(0).sort_values("Messages", ascending=False)
+    for col in ("Sessions", "Messages", "Voice", "English mode"):
+        by_lang[col] = by_lang[col].astype(int)
+    st.caption("By language")
+    st.dataframe(by_lang.rename_axis("Language"))
+
+    last = df["ts"].max()
+    per_session = user.groupby("session_id").size()
+    st.caption(
+        f"Last activity {last:%d %b %H:%M} · messages per session: median {per_session.median():.0f}, "
+        f"max {per_session.max()}" if len(per_session) else f"Last activity {last:%d %b %H:%M}"
+    )
+
+
 def render_under_the_hood():
     if not is_admin():
         return
@@ -152,12 +251,9 @@ def render_under_the_hood():
         st.caption(f"Model: `{GEMINI_MODEL}` · anonymous metrics in {lakehouse.storage}")
         if lakehouse.last_azure_error:
             st.warning(f"Last Azure write failed: {lakehouse.last_azure_error}")
-        df = lakehouse.get_gold_metrics()
-        if df.empty:
-            st.caption("No usage yet.")
-        else:
-            st.bar_chart(df, x="language", y="user_msgs", height=180)
-            st.dataframe(df, hide_index=True)
+        if st.button("📊 Usage metrics", key="open_metrics", width="stretch"):
+            st.session_state.pop("kz_metrics", None)  # always fresh when opened
+            usage_dashboard()
 
 
 def render_assistant(msg: dict, autoplay: bool = False):
