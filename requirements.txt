@@ -16,7 +16,7 @@ gTTS==2.5.4
 azure-storage-blob==12.31.1
 
 # everything below is pulled in by the above. pinned to the versions tested locally,
-# otherwise streamlit cloud resolves newer ones. regenerate if you upgrade something above.
+# otherwise streamlit cloud resolves newer ones.
 GitPython==3.1.45
 Jinja2==3.1.6
 MarkupSafe==3.0.3
