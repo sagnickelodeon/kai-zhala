@@ -54,7 +54,7 @@ def run(job):
     lang = L[key]
     try:
         out = get_graph().invoke({"messages": [HumanMessage(text)], "language": lang.name, "language_key": key,
-            "prompt_hint": lang.prompt_hint, "reply_in_english": False, "context": "",
+            "prompt_hint": lang.prompt_hint, "reply_in_english": False, "romanize": lang.romanize, "context": "",
             "final_response": "", "translation": "", "correction": ""})
     except Exception as e:
         return key, text, truth, topic, None, f"ERR {type(e).__name__}", ""

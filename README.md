@@ -3,6 +3,7 @@
 A small Streamlit app for practising **Marathi** or **German** by chatting with an AI tutor, by typing or by voice.
 
 - Pick a language and just talk. The tutor replies in that language, with an English translation underneath.
+- Marathi replies also come in English letters (*tumhi kay karta?*) if you can't read Devanagari yet. There's a toggle for it.
 - Turn on **Reply in English** when you want explanations in English instead.
 - Mistakes get a short correction, backed by a small set of grammar rules (`rag/*.txt`).
 - Replies can be read aloud.
@@ -24,7 +25,7 @@ You'll need a Gemini API key and a Groq API key. See `secret.env.example` for al
 
 ## Adding a language
 
-Add an entry to `languages.json` and a rules file under `rag/`. No code changes needed.
+Add an entry to `languages.json` and a rules file under `rag/`. No code changes needed. For a language not written in English letters, add `"romanize": true` to get the English-letters line.
 
 ## Built with
 

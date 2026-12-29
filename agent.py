@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 from config import GEMINI_MODEL, GEMINI_THINKING_LEVEL, MAX_HISTORY_MESSAGES
 from rag import retrieve_rules
+from romanize import to_latin
 
 log = logging.getLogger(__name__)
 
@@ -25,6 +26,10 @@ class TutorReply(BaseModel):
         default="",
         description="Short English explanation of a mistake in the user's last message, or an empty string.",
     )
+    romanized: str = Field(
+        default="",
+        description="target_text written in plain English letters (only when asked for), otherwise an empty string.",
+    )
 
 
 class AgentState(TypedDict):
@@ -33,10 +38,12 @@ class AgentState(TypedDict):
     language_key: str       # languages.json key, used as the rag filter
     prompt_hint: str
     reply_in_english: bool
+    romanize: bool          # also write target_text in english letters
     context: str
     final_response: str
     translation: str
     correction: str
+    romanized: str
 
 
 @st.cache_resource
@@ -65,6 +72,14 @@ def build_system_prompt(state: AgentState) -> str:
 - Write your real reply in "target_text", ONLY in {lang}, even if the user writes in English.
 - "english_text": an English translation of that reply."""
 
+    if state.get("romanize"):
+        romanized = f"""
+- "romanized": copy "target_text" word for word into plain English letters, the casual way people
+  text {lang} (e.g. "tumhi kay karta?"). EVERY word in English letters, verbs too
+  (आवडते -> avadte). No accents, no {lang} script, no translation. Same words, same order."""
+    else:
+        romanized = '\n- "romanized": always an empty string.'
+
     return f"""You are a friendly, patient {lang} tutor having a spoken conversation.
 This session is fixed to {lang}. If the user asks to practise another language, politely
 tell them to start a new session from the sidebar.
@@ -74,7 +89,7 @@ tell them to start a new session from the sidebar.
 GRAMMAR CONTEXT (from the knowledge base; use it if relevant):
 {state['context']}
 
-INSTRUCTIONS:{mode}
+INSTRUCTIONS:{mode}{romanized}
 - Keep replies short (1-3 sentences): they may be read aloud.
 - Ask a follow-up question to keep the conversation going.
 - "correction": if the user's last message has a {lang} mistake, explain it briefly in English
@@ -107,6 +122,22 @@ def _fix_swapped(target: str, english: str) -> tuple[str, str]:
     return target, english
 
 
+def _clean_romanized(romanized: str, target: str) -> str:
+    """The model's romanization if it looks right, else our own transliteration."""
+    # flash-lite sometimes leaves a word or two in devanagari ("mala puranpoli आवडते"):
+    # convert just those and keep the rest of its line, it reads nicer than ours
+    text = to_latin(romanized or "").strip()
+    target_words, words = len(target.split()), len(text.split())
+    looks_ok = (
+        text and _latin_share(text) == 1.0  # no devanagari (or stray cyrillic) left in it
+        and 0.5 * target_words <= words <= 2 * target_words + 1  # not a translation or a summary
+    )
+    if looks_ok:
+        return text
+    log.info("Model romanization missing or off, using fallback transliteration")
+    return to_latin(target) if _latin_share(target) < 1.0 else ""
+
+
 def generate_node(state: AgentState):
     llm = get_llm(GEMINI_MODEL, GEMINI_THINKING_LEVEL)
     messages = [SystemMessage(content=build_system_prompt(state))] + state["messages"][-MAX_HISTORY_MESSAGES:]
@@ -121,10 +152,13 @@ def generate_node(state: AgentState):
     if isinstance(reply, TutorReply):
         target, english = _fix_swapped(reply.target_text, reply.english_text)
         main, other = (english, target) if state["reply_in_english"] else (target, english)
-        return {"final_response": main, "translation": other, "correction": reply.correction}
+        romanized = _clean_romanized(reply.romanized, target) if state.get("romanize") else ""
+        return {"final_response": main, "translation": other, "correction": reply.correction, "romanized": romanized}
 
-    raw = llm.invoke(messages)
-    return {"final_response": str(raw.text), "translation": "", "correction": ""}
+    raw = str(llm.invoke(messages).text)
+    # plain-text fallback: only romanize if the reply actually is in the other script
+    romanized = to_latin(raw) if state.get("romanize") and _latin_share(raw) < 0.5 else ""
+    return {"final_response": raw, "translation": "", "correction": "", "romanized": romanized}
 
 
 @st.cache_resource

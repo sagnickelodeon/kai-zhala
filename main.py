@@ -1,10 +1,13 @@
 """Kai Zhala? entry point: streamlit run main.py"""
+import hashlib
+import html
 import logging
 import os
 import threading
 import time
 import uuid
 from datetime import date, datetime, timedelta
+from pathlib import Path
 
 import streamlit as st
 from streamlit.runtime.scriptrunner import add_script_run_ctx, get_script_run_ctx
@@ -13,10 +16,12 @@ from streamlit.runtime.scriptrunner import add_script_run_ctx, get_script_run_ct
 # etc. take 5-10s cold, warm_up() loads them in the background
 from config import ENABLE_VOICE_INPUT, GEMINI_MODEL, GEMINI_PAID_TIER, ConfigError, load_languages
 from guard import is_admin, require_password, try_consume_reply
+from romanize import to_latin
 
 st.set_page_config(page_title="Kai Zhala?", page_icon="🦜", layout="centered")
 
 log = logging.getLogger("kai_zhala")
+APP_DIR = Path(__file__).resolve().parent
 AVATARS = {"user": "🙂", "assistant": "🦜"}
 
 st.markdown(
@@ -41,6 +46,7 @@ st.markdown(
         display: inline-block; padding: 0.15rem 0.7rem; border-radius: 999px;
         background: #FFFFFF; border: 1px solid #EBD3B8; font-weight: 600;
       }
+      .kz-roman { font-style: italic; opacity: 0.72; margin: -0.35rem 0 0.4rem; }
     </style>
     """,
     unsafe_allow_html=True,
@@ -86,6 +92,34 @@ def warm_up() -> threading.Thread:
 # --- login ---------------------------------------------------------------------
 if "session" not in st.session_state:
     render_hero("Your pocket buddy for practising Marathi and German, just by chatting.")
+APP_FILES = ("main.py", "agent.py", "rag.py", "lakehouse.py", "config.py", "guard.py", "voice.py", "romanize.py")
+
+
+@st.cache_resource(show_spinner=False)
+def _deployed_code() -> dict:
+    return {}
+
+
+def drop_stale_caches():
+    # cache_resource keys on the cached function's own source. a deploy that only changes,
+    # say, the DataLakehouse class leaves get_lakehouse() handing out the old instance
+    # (AttributeError on anything new) until a reboot. so: any app file changed -> clear all.
+    h = hashlib.sha256()
+    for name in APP_FILES:
+        try:
+            h.update((APP_DIR / name).read_bytes())
+        except OSError:
+            pass
+    digest = h.hexdigest()
+    state = _deployed_code()
+    if state.get("digest") not in (None, digest):
+        log.info("app code changed since last run, clearing cached resources")
+        st.cache_resource.clear()
+        state = _deployed_code()
+    state["digest"] = digest
+
+
+drop_stale_caches()
 warm_up()
 require_password()
 
@@ -256,10 +290,21 @@ def render_under_the_hood():
             usage_dashboard()
 
 
+def render_romanized(text: str):
+    if text and st.session_state.get("show_romanized", True):
+        st.markdown(f'<div class="kz-roman">{html.escape(text)}</div>', unsafe_allow_html=True)
+
+
 def render_assistant(msg: dict, autoplay: bool = False):
+    # the romanized line goes right under whichever line is in the target language
+    in_english = msg.get("translation_label") not in (None, "English")
     st.markdown(f"**{msg['content']}**")
+    if not in_english:
+        render_romanized(msg.get("romanized", ""))
     if msg.get("translation"):
         st.caption(f"{msg['translation_label']} · {msg['translation']}")
+    if in_english:
+        render_romanized(msg.get("romanized", ""))
     if msg.get("correction"):
         st.info(msg["correction"], icon="✏️")
     if msg.get("audio"):
@@ -307,6 +352,13 @@ with st.sidebar:
         key="reply_in_english",
         help=f"On: I explain things in English. Off: I only speak {lang.name} with you.",
     )
+    if lang.romanize:
+        st.toggle(
+            "🔤 English letters",
+            key="show_romanized",
+            value=True,
+            help=f"Also show {lang.name} written in English letters, e.g. \"tumhi kay karta?\"",
+        )
     speak_replies = st.toggle("🔊 Read replies aloud", key="speak_replies", value=True)
     st.button("✨ New session", on_click=end_session, width="stretch")
     st.divider()
@@ -320,6 +372,8 @@ render_hero(f"Practising <b>{lang.name}</b>. Type, or tap the mic and just talk.
 if lang.greeting:
     with st.chat_message("assistant", avatar=AVATARS["assistant"]):
         st.markdown(f"**{lang.greeting}**")
+        if lang.romanize:
+            render_romanized(lang.greeting_romanized or to_latin(lang.greeting))
         if lang.greeting_translation:
             st.caption(f"English · {lang.greeting_translation}")
 
@@ -383,10 +437,12 @@ with st.spinner("Thinking…"):
             "language_key": lang.key,
             "prompt_hint": prompt_hint,
             "reply_in_english": reply_in_english,
+            "romanize": lang.romanize,
             "context": "",
             "final_response": "",
             "translation": "",
             "correction": "",
+            "romanized": "",
         })
     except Exception as exc:
         log.warning("Agent failed: %s", type(exc).__name__)  # no content in logs
@@ -413,6 +469,7 @@ assistant_msg = {
     "translation": result["translation"],
     "translation_label": lang.name if reply_in_english else "English",
     "correction": result["correction"],
+    "romanized": result.get("romanized", ""),
     "context": result["context"],
     "audio": audio,
 }

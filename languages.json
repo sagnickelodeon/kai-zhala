@@ -5,11 +5,13 @@
     "native_name": "मराठी",
     "tagline": "Gappa maara, one sentence at a time",
     "greeting": "नमस्कार! काय म्हणताय? आज कशाबद्दल गप्पा मारूया?",
+    "greeting_romanized": "namaskar! kay mhantay? aaj kashabaddal gappa maruya?",
     "greeting_translation": "Hello! How's it going? What shall we chat about today?",
     "stt_lang": "mr",
     "tts_lang": "mr",
-    "prompt_hint": "Write Marathi in Devanagari script (never romanized). Use आपण or तुम्ही for a polite 'you' unless the user switches to तू.",
-    "rules_file": "rag/marathi.txt"
+    "prompt_hint": "Write Marathi in Devanagari script. Use आपण or तुम्ही for a polite 'you' unless the user switches to तू. The user may type Marathi in English letters (e.g. 'mi ghari jato'): that's fine, read it as Marathi and never correct the script.",
+    "rules_file": "rag/marathi.txt",
+    "romanize": true
   },
   "german": {
     "label": "Deutsch (German)",

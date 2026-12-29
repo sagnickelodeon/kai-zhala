@@ -57,6 +57,9 @@ class LanguageConfig(BaseModel):
     greeting: str = ""              # shown at the start of a session
     greeting_translation: str = ""
     tagline: str = ""
+    # non-latin scripts: also show replies in english letters ("tumhi kay karta?")
+    romanize: bool = False
+    greeting_romanized: str = ""
 
     @property
     def rules_path(self) -> Path:
