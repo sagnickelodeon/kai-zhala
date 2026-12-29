@@ -6,7 +6,7 @@ import os
 import threading
 import time
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import timedelta
 from pathlib import Path
 
 import streamlit as st
@@ -14,7 +14,15 @@ from streamlit.runtime.scriptrunner import add_script_run_ctx, get_script_run_ct
 
 # keep top-level imports light so the login page renders right away. langchain, chromadb
 # etc. take 5-10s cold, warm_up() loads them in the background
-from config import ENABLE_VOICE_INPUT, GEMINI_MODEL, GEMINI_PAID_TIER, ConfigError, load_languages
+from config import (
+    ENABLE_VOICE_INPUT,
+    GEMINI_MODEL,
+    GEMINI_PAID_TIER,
+    ConfigError,
+    load_languages,
+    now_local,
+    today_local,
+)
 from guard import is_admin, require_password, try_consume_reply
 from romanize import to_latin
 
@@ -101,9 +109,10 @@ def _deployed_code() -> dict:
 
 
 def drop_stale_caches():
-    # cache_resource keys on the cached function's own source. a deploy that only changes,
-    # say, the DataLakehouse class leaves get_lakehouse() handing out the old instance
-    # (AttributeError on anything new) until a reboot. so: any app file changed -> clear all.
+    # both caches key on the cached function's own source, not on the classes it returns.
+    # a deploy that only changes, say, DataLakehouse or LanguageConfig keeps serving objects
+    # built from the old class (AttributeError on anything new; cache_data unpickles old
+    # pydantic objects without the new fields) until a reboot. any app file changed -> clear all.
     h = hashlib.sha256()
     for name in APP_FILES:
         try:
@@ -115,6 +124,7 @@ def drop_stale_caches():
     if state.get("digest") not in (None, digest):
         log.info("app code changed since last run, clearing cached resources")
         st.cache_resource.clear()
+        st.cache_data.clear()
         state = _deployed_code()
     state["digest"] = digest
 
@@ -150,7 +160,7 @@ def start_session(lang_key: str):
     st.session_state.session = {
         "id": str(uuid.uuid4()),
         "lang_key": lang_key,
-        "started": datetime.now().strftime("%H:%M"),
+        "started": now_local().strftime("%H:%M"),
     }
     st.session_state.messages = []
     st.session_state.replies_this_session = 0
@@ -180,18 +190,19 @@ def render_privacy_notice():
 
 METRIC_RANGES = {"Today": 1, "7 days": 7, "30 days": 30, "All time": None}
 CHART_COLOR = "#C2410C"  # theme primaryColor
+TZ_LABEL = now_local().tzname()  # "IST"
 
 
 def _load_metrics(range_label: str):
     days = METRIC_RANGES[range_label]
-    since = date.today() - timedelta(days=days - 1) if days else None
+    since = today_local() - timedelta(days=days - 1) if days else None
     try:
         df = lakehouse.fetch_events(since)
         error = None
     except Exception as exc:  # type only, azure errors can echo the sas url
         log.warning("Dashboard fetch failed: %s", type(exc).__name__)
         df, error = None, type(exc).__name__
-    st.session_state.kz_metrics = {"range": range_label, "df": df, "error": error, "at": datetime.now()}
+    st.session_state.kz_metrics = {"range": range_label, "df": df, "error": error, "at": now_local()}
 
 
 def _activity_chart(user, range_label: str):
@@ -199,19 +210,19 @@ def _activity_chart(user, range_label: str):
 
     if range_label == "Today":
         counts = user.groupby(user["ts"].dt.hour).size()
-        counts = counts.reindex(range(datetime.now().hour + 1), fill_value=0)
+        counts = counts.reindex(range(now_local().hour + 1), fill_value=0)
         chart = counts.rename_axis("hour").reset_index(name="messages")
         chart["hour"] = chart["hour"].map(lambda h: f"{h:02d}:00")
-        st.caption("Messages per hour, today")
+        st.caption(f"Messages per hour, today ({TZ_LABEL})")
         st.bar_chart(chart, x="hour", y="messages", color=CHART_COLOR, height=220)
         return
     counts = user.groupby(user["ts"].dt.normalize()).size()
     if METRIC_RANGES[range_label]:
-        start = pd.Timestamp(date.today() - timedelta(days=METRIC_RANGES[range_label] - 1))
+        start = pd.Timestamp(today_local() - timedelta(days=METRIC_RANGES[range_label] - 1))
     else:
         start = counts.index.min()
     # empty days stay in the chart as zero instead of silently disappearing
-    counts = counts.reindex(pd.date_range(start, pd.Timestamp(date.today()), freq="D"), fill_value=0)
+    counts = counts.reindex(pd.date_range(start, pd.Timestamp(today_local()), freq="D"), fill_value=0)
     chart = counts.rename_axis("day").reset_index(name="messages")
     st.caption("Messages per day")
     st.bar_chart(chart, x="day", y="messages", color=CHART_COLOR, height=220)
@@ -234,7 +245,7 @@ def usage_dashboard():
     m = st.session_state.kz_metrics
 
     source = "Azure Blob Storage" if lakehouse.bronze else "this server only (no Azure)"
-    st.caption(f"Updated {m['at']:%H:%M:%S} · from {source}")
+    st.caption(f"Updated {m['at']:%H:%M:%S} {TZ_LABEL} · from {source}")
     if lakehouse.last_azure_error:
         st.warning(f"Last Azure write failed: {lakehouse.last_azure_error}")
     if m["error"]:
@@ -272,8 +283,8 @@ def usage_dashboard():
     last = df["ts"].max()
     per_session = user.groupby("session_id").size()
     st.caption(
-        f"Last activity {last:%d %b %H:%M} · messages per session: median {per_session.median():.0f}, "
-        f"max {per_session.max()}" if len(per_session) else f"Last activity {last:%d %b %H:%M}"
+        f"Last activity {last:%d %b %H:%M} {TZ_LABEL} · messages per session: median {per_session.median():.0f}, "
+        f"max {per_session.max()}" if len(per_session) else f"Last activity {last:%d %b %H:%M} {TZ_LABEL}"
     )
 
 

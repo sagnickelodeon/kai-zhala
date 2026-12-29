@@ -9,7 +9,6 @@ import hmac
 import threading
 import time
 from collections import deque
-from datetime import date
 
 import streamlit as st
 
@@ -19,6 +18,7 @@ from config import (
     APP_PASSWORD,
     DAILY_MESSAGE_LIMIT,
     SESSION_MESSAGE_LIMIT,
+    today_local,
 )
 
 SESSION_MAX_ATTEMPTS = 5
@@ -34,7 +34,7 @@ def _shared_state() -> dict:
         "lock": threading.Lock(),
         "failures": deque(),
         "locked_until": 0.0,
-        "day": date.today(),
+        "day": today_local(),
         "replies_today": 0,
     }
 
@@ -130,8 +130,8 @@ def try_consume_reply() -> str | None:
                 "Start a new session from the sidebar to keep going.")
     s = _shared_state()
     with s["lock"]:
-        if s["day"] != date.today():
-            s["day"], s["replies_today"] = date.today(), 0
+        if s["day"] != today_local():  # resets at midnight IST, not server (utc) midnight
+            s["day"], s["replies_today"] = today_local(), 0
         if s["replies_today"] >= DAILY_MESSAGE_LIMIT:
             return "The tutor has hit its daily limit (I keep a cap to avoid surprise bills). Come back tomorrow!"
         s["replies_today"] += 1

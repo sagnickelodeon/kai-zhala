@@ -1,7 +1,10 @@
 """Settings from env + the language list in languages.json."""
 import json
+import logging
 import os
+from datetime import date, datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import streamlit as st
 from dotenv import load_dotenv
@@ -24,6 +27,22 @@ GEMINI_EMBEDDING_MODEL = os.getenv("GEMINI_EMBEDDING_MODEL", "gemini-embedding-0
 
 # set to 1 once billing is on. only changes the privacy notice (free tier lets google train on prompts)
 GEMINI_PAID_TIER = os.getenv("GEMINI_PAID_TIER", "0") == "1"
+
+# everything shown in the app (and the daily limit) uses this. timestamps are stored in utc
+try:
+    APP_TIMEZONE = ZoneInfo(os.getenv("APP_TIMEZONE", "Asia/Kolkata"))
+except (ZoneInfoNotFoundError, ValueError):
+    logging.getLogger(__name__).warning("Unknown APP_TIMEZONE, using Asia/Kolkata")
+    APP_TIMEZONE = ZoneInfo("Asia/Kolkata")
+
+
+def now_local() -> datetime:
+    return datetime.now(APP_TIMEZONE)
+
+
+def today_local() -> date:
+    return now_local().date()
+
 
 # optional. without it metrics go to a local duckdb file, which streamlit cloud wipes on reboot
 AZURE_STORAGE_CONNECTION_STRING = os.getenv("AZURE_STORAGE_CONNECTION_STRING", "")

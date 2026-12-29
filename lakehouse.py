@@ -11,12 +11,12 @@ import logging
 import queue
 import threading
 import time
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 
 import duckdb
 import streamlit as st
 
-from config import AZURE_CONTAINER, AZURE_STORAGE_CONNECTION_STRING, BASE_DIR
+from config import APP_TIMEZONE, AZURE_CONTAINER, AZURE_STORAGE_CONNECTION_STRING, BASE_DIR
 
 APP_VERSION = "3.1"
 log = logging.getLogger(__name__)
@@ -32,6 +32,12 @@ SILVER_SELECT = """
         CAST(json_extract(raw_json, '$.latency_ms') AS INTEGER),
         ingestion_time
 """
+
+
+def _utc_naive(ts: datetime) -> datetime:
+    """New events carry +00:00. Old ones are naive: written with the server clock, which
+    is utc on streamlit cloud (a few early local runs used IST). Treated as utc."""
+    return ts.astimezone(timezone.utc).replace(tzinfo=None) if ts.tzinfo else ts
 
 
 def _blob_day(name: str) -> date | None:
@@ -127,7 +133,8 @@ class AzureBronze:
     def read_all(self, since: date | None = None) -> list[str]:
         lines = []
         for item in self._container.list_blobs(name_starts_with="bronze/"):
-            if since and _blob_day(item.name) and _blob_day(item.name) < since:
+            # blobs are split by utc day: an IST day starts on the previous utc day, hence the -1
+            if since and _blob_day(item.name) and _blob_day(item.name) < since - timedelta(days=1):
                 continue  # whole day is older than asked for, don't download it
             text = self._container.download_blob(item.name).readall().decode("utf-8")
             lines.extend(ln for ln in text.splitlines() if ln.strip())
@@ -146,7 +153,7 @@ class DataLakehouse:
         self._init_tables()
         if bronze:
             # events logged after this are already in duckdb, history load skips them
-            self._history_cutoff = datetime.now()
+            self._history_cutoff = datetime.now(timezone.utc).replace(tzinfo=None)
             if background_history:  # nothing needs old stats to serve a request
                 threading.Thread(target=self._hydrate_from_bronze, name="kz-metrics-history", daemon=True).start()
             else:
@@ -199,7 +206,7 @@ class DataLakehouse:
         rows = []
         for line in lines:
             try:
-                ts = datetime.fromisoformat(json.loads(line)["ts"])
+                ts = _utc_naive(datetime.fromisoformat(json.loads(line)["ts"]))
             except (ValueError, KeyError, TypeError):
                 continue  # skip bad lines
             if ts < self._history_cutoff:
@@ -215,9 +222,9 @@ class DataLakehouse:
 
     def log_event(self, session_id, role, language, reply_mode, input_type, chars, latency_ms=None):
         """Log one event. Metadata only, no message text."""
-        ts = datetime.now()
+        ts = datetime.now(timezone.utc)
         payload = json.dumps({
-            "ts": ts.isoformat(),
+            "ts": ts.isoformat(),  # +00:00 included, see _utc_naive
             "session_id": session_id,
             "role": role,
             "language": language,
@@ -231,7 +238,7 @@ class DataLakehouse:
         if self.bronze:
             self.bronze.append(payload, ts)  # queued
 
-        params = {"ts": ts, "payload": payload}
+        params = {"ts": ts.replace(tzinfo=None), "payload": payload}  # duckdb column is naive utc
         with self._lock:
             self._con.execute("BEGIN TRANSACTION")
             try:
@@ -246,7 +253,9 @@ class DataLakehouse:
                 raise
 
     def fetch_events(self, since: date | None = None):
-        """Fresh copy of the events for the admin dashboard.
+        """Fresh copy of the events for the admin dashboard, ts in APP_TIMEZONE (naive).
+
+        since is a date in APP_TIMEZONE.
 
         With azure this goes to the blobs, not duckdb, so it also picks up events
         written by other app instances (e.g. local runs) since this one started.
@@ -270,7 +279,8 @@ class DataLakehouse:
                 ).df().reindex(columns=cols)
         if df.empty:
             return df
-        df["ts"] = pd.to_datetime(df["ts"], format="ISO8601")
+        utc = df["ts"].map(lambda v: _utc_naive(v if isinstance(v, datetime) else datetime.fromisoformat(v)))
+        df["ts"] = pd.to_datetime(utc).dt.tz_localize("UTC").dt.tz_convert(APP_TIMEZONE).dt.tz_localize(None)
         df["latency_ms"] = pd.to_numeric(df["latency_ms"], errors="coerce")
         df["chars"] = pd.to_numeric(df["chars"], errors="coerce")
         if since:
